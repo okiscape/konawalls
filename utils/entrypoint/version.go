@@ -8,5 +8,5 @@ import (
 func Version() {
 	fmt.Printf("Version: %s\n", utils.Version)
 	fmt.Printf("Build: %s\n", utils.BuildTime)
-	fmt.Printf("Commit: %s\n", utils.GitCommit)
+	fmt.Printf("Commit: %s(%s)\n", utils.GitCommitMessage, utils.GitCommit)
 }
