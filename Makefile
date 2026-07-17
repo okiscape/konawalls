@@ -7,7 +7,7 @@ build:
 		-X okiscape/konawalls/utils.Version=$(VERSION) \
 		-X okiscape/konawalls/utils.BuildTime=$(BUILD_TIME) \
 		-X okiscape/konawalls/utils.GitCommit=$(GIT_COMMIT)" \
-		-o hoyofetch
+		-o konawalls
 
 install:
 
