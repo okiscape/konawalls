@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"okiscape/konawalls/utils/entrypoint"
 	"os"
 )
@@ -9,7 +8,7 @@ import (
 func main() {
 	args := os.Args[1:]
 	if len(args) == 0 {
-		fmt.Println("konawalls! - quick new wallpaper changer\nkonawalls get - get new wallpapers\n\nSources: https://github.com/okiscape/konawalls")
+		entrypoint.Help()
 		return
 	}
 
@@ -19,6 +18,6 @@ func main() {
 	case "version":
 		entrypoint.Version()
 	default:
-		fmt.Println("konawalls! - quick new wallpaper changer\nkonawalls get - get new wallpapers\n\nSources: https://github.com/okiscape/konawalls")
+		entrypoint.Help()
 	}
 }
