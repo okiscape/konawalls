@@ -36,11 +36,13 @@
 }
 ```
 
-build using `go build -o konawalls` and `ln -s (absolute path to builded executable) /usr/bin/konawalls`
+### Installing
+To build & install use: `make build-install` (go build & symlinking)\
+To bare build or bare install use: `make build` and `make install
 
-**Advanced usage**
-Konawalls also supports **config override arguments** via `--`/`-`
-You can override your config options.
+### Advanced usage
+Konawalls also supports **config override arguments** via `--`/`-`\
+You can override your config options.\
 > `konawalls get --provider safebooru --tags konata_izumi`\
 > `konawalls get --limit 150`\
 > `konawalls get -h` to see all the args
