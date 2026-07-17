@@ -38,7 +38,7 @@
 
 ### Installing
 To build & install use: `make build-install` (go build & symlinking)\
-To bare build or bare install use: `make build` and `make install
+To bare build or bare install use: `make build` and `make install`
 
 ### Advanced usage
 Konawalls also supports **config override arguments** via `--`/`-`\
