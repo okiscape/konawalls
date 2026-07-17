@@ -1,4 +1,4 @@
-package main
+package utils
 
 import (
 	"encoding/json"
@@ -28,7 +28,7 @@ func getConfigPath() (string, error) {
 	return filepath.Join(home, ".config", "konawalls", "config.json"), nil
 }
 
-func loadConfig() (*Config, error) {
+func LoadConfig() (*Config, error) {
 	configPath, err := getConfigPath()
 	if err != nil {
 		return nil, fmt.Errorf("Cannot receive home directory: %w", err)
@@ -90,7 +90,7 @@ func loadConfig() (*Config, error) {
 	return &cfg, nil
 }
 
-func downloadFile(url string, savePath string) error {
+func DownloadFile(url string, savePath string) error {
 	var finalFilePath string
 
 	ext := filepath.Ext(savePath)

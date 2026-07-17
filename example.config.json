@@ -1,0 +1,30 @@
+{
+    "tags": ["konata_izumi"],
+    "limit": 100,
+    "savePath": "~/Pictures/",
+    "executeAfter": null,
+    "defaultProvider": "konachan",
+    "providers": [
+        {
+            "danbooru": {
+                "tags": ["rating:g"],
+
+                "baseUrl": "https://danbooru.donmai.us",
+                "apiPath": "/posts.json",
+                "apiKey": null,
+                "apiUser": null,
+
+                "imageField": "file_url",
+                "idField": "id",
+                "tagsField": "tag_string",
+
+                "nesting": null,
+                "postUrlTemplate": "/posts/{id}",
+                "limit": 150
+            },
+            "yandere": {
+                "tags": ["s"]
+            }
+        }
+    ]
+}

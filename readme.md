@@ -44,6 +44,3 @@ You can override your config options.
 > `konawalls get --provider safebooru --tags konata_izumi`\
 > `konawalls get --limit 150`\
 > `konawalls get -h` to see all the args
-
-*todos*
- - [ ] add placeholders in executeAfter(for example, to save arts and for not deleting them - symlinking em)

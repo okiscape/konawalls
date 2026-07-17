@@ -1,9 +1,10 @@
-package main
+package utils
 
 import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -215,7 +216,7 @@ func buildAPIURL(pc *ProviderConfig, tags []string, limit int) string {
 	return full.String()
 }
 
-func fetchPosts(pc *ProviderConfig, tags []string, limit int) ([]Post, error) {
+func FetchPosts(pc *ProviderConfig, tags []string, limit int) ([]Post, error) {
 	client := &http.Client{Timeout: 5 * time.Second}
 
 	url := buildAPIURL(pc, tags, limit)
@@ -393,4 +394,45 @@ func getIntField(obj map[string]any, field string) int {
 	default:
 		return 0
 	}
+}
+
+func ResolveActiveProvider(cfg *Config, providerFlag string, cliOverrides map[string]string) (*ProviderConfig, []string, int, error) {
+	if len(cfg.Providers) > 0 {
+		var names []string
+
+		if providerFlag != "" {
+			if _, ok := cfg.Providers[providerFlag]; ok {
+				names = []string{providerFlag}
+			} else {
+				return nil, nil, 0, fmt.Errorf("provider %q not found in providers map", providerFlag)
+			}
+		} else if cfg.Default != nil && len(cfg.Default) > 0 {
+			names = resolveDefaultNames(cfg.Default, cfg.Providers)
+		} else {
+			for name := range cfg.Providers {
+				names = append(names, name)
+			}
+		}
+
+		if len(names) == 0 {
+			return nil, nil, 0, fmt.Errorf("no providers selected by default config")
+		}
+
+		name := names[rand.N(len(names))]
+		providerCfg := cfg.Providers[name]
+		return resolveLabeledProvider(name, &providerCfg, cfg.Tags, cfg.Limit, cliOverrides)
+	}
+
+	providerRaw := cfg.Provider
+	if providerFlag != "" {
+		b, _ := json.Marshal(providerFlag)
+		providerRaw = b
+	}
+
+	pc, err := resolveProvider(providerRaw, cliOverrides)
+	if err != nil {
+		return nil, nil, 0, err
+	}
+
+	return pc, cfg.Tags, cfg.Limit, nil
 }
