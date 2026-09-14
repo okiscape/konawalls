@@ -15,7 +15,7 @@ stdenv.mkDerivation {
 
   buildPhase = ''
     runHook preBuild
-    make build
+    make build GOCACHE=$TMPDIR/go-build
     runHook postBuild
   '';
 

@@ -26,7 +26,7 @@
         konawalls = default;
       });
 
-      apps = forAllSystems ({ pkgs, system, ... }: {
+      apps = forAllSystems ({ system, ... }: {
         default = {
           type = "app";
           program = "${self.packages.${system}.default}/bin/konawalls";
@@ -58,6 +58,6 @@
         };
       });
 
-      formatter = forAllSystems ({ pkgs, ... }: pkgs.nixfmt-rfc-style);
+      formatter = forAllSystems ({ pkgs, ... }: pkgs.nixfmt);
     };
 }

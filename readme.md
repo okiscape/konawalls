@@ -46,3 +46,32 @@ You can override your config options.\
 > `konawalls get --provider safebooru --tags konata_izumi`\
 > `konawalls get --limit 150`\
 > `konawalls get -h` to see all the args
+
+### Nix support
+The repo has a **flake**: package, devshell, NixOS and home-manager modules, and an overlay
+
+- Build / run from source: `nix build .#konawalls` / `nix run .`
+- Dev shell: `nix develop`
+- Add the package via overlay:
+  ```nix
+  nixpkgs.overlays = [ inputs.konawalls.overlays.default ];
+  ```
+- **home-manager** module — installs konawalls and writes config to `~/.config/konawalls/config.json`:
+  ```nix
+  # flake-inputs: inputs.konawalls.homeManagerModules.default
+  programs.konawalls = {
+    enable = true;
+    settings = {
+      tags = [ "konata_izumi" ];
+      limit = 100;
+      savePath = "~/Pictures/";
+      executeAfter = null;
+      defaultProvider = "konachan";
+      providers.konachan = {
+        tags = [ "konata_izumi" "s" ];
+        limit = 150;
+      };
+    };
+  };
+  ```
+- nixos module (`inputs.konawalls.nixosModules.default`, option `services.konawalls`) — same `settings` schema; it writes the config to `/etc/konawalls/config.json` and installs a wrapper that seeds `~/.config/konawalls/config.json` from it on first run.

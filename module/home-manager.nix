@@ -1,8 +1,3 @@
-# Module for the home-manager module system:
-#   programs.konawalls
-#
-# Installs konawalls and writes the configuration to
-# ~/.config/konawalls/config.json (via xdg.configFile).
 { config, lib, pkgs, ... }:
 
 let
@@ -36,7 +31,7 @@ in
           };
         }
       '';
-      description = "Konawalls configuration, rendered to ~/.config/konawalls/config.json.";
+      description = "konawalls configuration, rendered to ~/.config/konawalls/config.json.";
     };
   };
 

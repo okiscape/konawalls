@@ -1,9 +1,3 @@
-# Module for the NixOS module system:
-#   services.konawalls
-#
-# Writes a system-wide config to /etc/konawalls/config.json and installs
-# a wrapper that seeds the user config (~/.config/konawalls/config.json)
-# from it on first run, so `konawalls get` works right away.
 { config, lib, pkgs, ... }:
 
 let
@@ -37,7 +31,7 @@ in
           };
         }
       '';
-      description = "Konawalls configuration, rendered to config.json.";
+      description = "Konawalls configuration, rendered to config.json";
     };
   };
 
