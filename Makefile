@@ -15,7 +15,7 @@ build-install:
 
 build:
 	@MSG="$(GIT_COMMIT_MESSAGE)"; \
-	go build -ldflags "\
+	CGO_ENABLED=0 go build -ldflags "\
 		-X 'okiscape/konawalls/utils.Version=$(VERSION)' \
 		-X 'okiscape/konawalls/utils.BuildTime=$(BUILD_TIME)' \
 		-X 'okiscape/konawalls/utils.GitCommit=$(GIT_COMMIT)' \
