@@ -1,6 +1,7 @@
 package entrypoint
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"math/rand/v2"
@@ -11,7 +12,7 @@ import (
 	"strings"
 )
 
-func Get(argv []string) {
+func Get(argv []string) int {
 	getFlags := flag.NewFlagSet("get", flag.ExitOnError)
 	providerFlag := getFlags.String("provider", "", "Provider name (konachan, safebooru, ...)")
 	providerURL := getFlags.String("provider-url", "", "Provider base URL override")
@@ -26,7 +27,7 @@ func Get(argv []string) {
 	cfg, err := utils.LoadConfig()
 	if err != nil {
 		fmt.Printf("Config error: %v\n", err)
-		return
+		return 1
 	}
 
 	cliOverrides := map[string]string{}
@@ -43,7 +44,7 @@ func Get(argv []string) {
 	pc, tags, limit, err := utils.ResolveActiveProvider(cfg, *providerFlag, cliOverrides)
 	if err != nil {
 		fmt.Printf("Provider error: %v\n", err)
-		return
+		return 1
 	}
 
 	if *tagsFlag != "" {
@@ -73,37 +74,54 @@ func Get(argv []string) {
 		}
 	}
 
+	fmt.Printf("Looking for posts with \"%s\" tags on %s...\n",
+		strings.Join(tags, " "), pc.Name,
+	)
+
 	posts, err := utils.FetchPosts(pc, tags, limit)
 	if err != nil {
 		fmt.Printf("Fetch error: %v\n", err)
-		return
+		return 1
 	}
 
 	if len(posts) == 0 {
 		fmt.Printf("No arts fetched with configured tags!\nTags: %s\n", strings.Join(tags, " "))
-		os.Exit(1)
+		return 1
 	}
 
 	randIndex := rand.N(len(posts))
 	selected := posts[randIndex]
 
-	fmt.Printf("Downloading post: %s\n", selected.PostURL)
-	fmt.Printf("Tags: %s\n", selected.Tags)
+	fmt.Printf("Post selected: %s\n", selected.PostURL)
+	fmt.Printf("> Tags: %s\n", selected.Tags)
+	fmt.Printf("Downloading post image: %s\n", selected.ImageURL)
 
 	fileName := filepath.Base(selected.ImageURL)
 	wallpaperPath, derr := utils.DownloadFile(selected.ImageURL, savePathVal)
 	if derr != nil {
-		fmt.Printf("Cannot download file %s: %v\n", fileName, derr)
+		fmt.Printf("! Cannot download file %s: %v\n", fileName, derr)
+		return 1
 	}
 
-	fmt.Printf("Saved to %s\n", wallpaperPath)
+	fmt.Printf("\nWallpaper saved to %s\n", wallpaperPath)
 	if executeAfterVal != nil && *executeAfterVal != "" {
+		fmt.Println("# starting post-download script... (execute-after)")
 		cmd := exec.Command("bash", "-c", *executeAfterVal)
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		cmd.Env = append(os.Environ(), "KONAWALL_PATH="+wallpaperPath)
 		if err := cmd.Run(); err != nil {
-			fmt.Printf("Error while executing after-download: %v\n", err)
+			var exitErr *exec.ExitError
+			if errors.As(err, &exitErr) {
+				code := exitErr.ExitCode()
+				fmt.Printf("! execute-after exited with status %d\n", code)
+				return code
+			}
+			fmt.Printf("! execute-after failed to run: %v\n", err)
+			return 1
 		}
 	}
+
+	fmt.Println("All done!")
+	return 0
 }
