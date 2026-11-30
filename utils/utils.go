@@ -90,7 +90,7 @@ func LoadConfig() (*Config, error) {
 	return &cfg, nil
 }
 
-func DownloadFile(url string, savePath string) error {
+func DownloadFile(url string, savePath string) (string, error) {
 	var finalFilePath string
 
 	ext := filepath.Ext(savePath)
@@ -101,11 +101,11 @@ func DownloadFile(url string, savePath string) error {
 		dir := filepath.Dir(savePath)
 
 		if err := os.MkdirAll(dir, 0755); err != nil {
-			return fmt.Errorf("cannot create directory: %w", err)
+			return "", fmt.Errorf("cannot create directory: %w", err)
 		}
 	} else {
 		if err := os.MkdirAll(savePath, 0755); err != nil {
-			return fmt.Errorf("cannot create directory: %w", err)
+			return "", fmt.Errorf("cannot create directory: %w", err)
 		}
 		fileName := filepath.Base(url)
 		finalFilePath = filepath.Join(savePath, fileName)
@@ -113,27 +113,27 @@ func DownloadFile(url string, savePath string) error {
 
 	client := http.Client{Timeout: 30 * time.Second}
 	req, _ := http.NewRequest("GET", url, nil)
-	req.Header.Set("User-Agent", "konawalls/1.0")
+	req.Header.Set("User-Agent", "konawalls")
 	resp, err := client.Do(req)
 	if err != nil {
-		return fmt.Errorf("request error: %w", err)
+		return "", fmt.Errorf("request error: %w", err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("server isn't ok: %s", resp.Status)
+		return "", fmt.Errorf("server isn't ok: %s", resp.Status)
 	}
 
 	out, err := os.Create(finalFilePath)
 	if err != nil {
-		return fmt.Errorf("cannot create file: %w", err)
+		return "", fmt.Errorf("cannot create file: %w", err)
 	}
 	defer out.Close()
 
 	_, err = io.Copy(out, resp.Body)
 	if err != nil {
-		return fmt.Errorf("error while writing: %w", err)
+		return "", fmt.Errorf("error while writing: %w", err)
 	}
 
-	return nil
+	return finalFilePath, nil
 }

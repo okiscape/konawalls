@@ -91,14 +91,17 @@ func Get(argv []string) {
 	fmt.Printf("Tags: %s\n", selected.Tags)
 
 	fileName := filepath.Base(selected.ImageURL)
-	derr := utils.DownloadFile(selected.ImageURL, savePathVal)
+	wallpaperPath, derr := utils.DownloadFile(selected.ImageURL, savePathVal)
 	if derr != nil {
 		fmt.Printf("Cannot download file %s: %v\n", fileName, derr)
 	}
 
-	fmt.Println("Saved gracefully!")
+	fmt.Printf("Saved to %s\n", wallpaperPath)
 	if executeAfterVal != nil && *executeAfterVal != "" {
 		cmd := exec.Command("bash", "-c", *executeAfterVal)
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		cmd.Env = append(os.Environ(), "KONAWALL_PATH="+wallpaperPath)
 		if err := cmd.Run(); err != nil {
 			fmt.Printf("Error while executing after-download: %v\n", err)
 		}

@@ -7,7 +7,7 @@
     "tags": ["konata_izumi"],
     "limit": 100, // count of arts from the provider
     "savePath": "~/Pictures/",
-    "executeAfter": null, // wallpaper installation cmd
+    "executeAfter": null, // wallpaper installation cmd ($KONAWALL_PATH env is set to the saved file path)
     "defaultProvider": "konachan", // or a list: ["konachan", ...]
     "providers": [
         {
