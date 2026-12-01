@@ -5,8 +5,12 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
+	"path"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"time"
 )
 
@@ -21,11 +25,73 @@ type Config struct {
 }
 
 func getConfigPath() (string, error) {
+	if runtime.GOOS == "windows" {
+		configDir, err := os.UserConfigDir()
+		if err == nil {
+			return filepath.Join(configDir, "konawalls", "config.json"), nil
+		}
+	}
+
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
 	}
 	return filepath.Join(home, ".config", "konawalls", "config.json"), nil
+}
+
+// ExpandPath resolves the leading ~ from config values for both slash styles.
+func ExpandPath(p string) string {
+	if p == "~" {
+		home, err := os.UserHomeDir()
+		if err == nil {
+			return home
+		}
+		return p
+	}
+	if strings.HasPrefix(p, "~/") || strings.HasPrefix(p, `~\`) {
+		home, err := os.UserHomeDir()
+		if err == nil {
+			return filepath.Join(home, p[2:])
+		}
+	}
+	return p
+}
+
+func defaultSavePath(configPath string) string {
+	if runtime.GOOS == "windows" {
+		if home, err := os.UserHomeDir(); err == nil {
+			return filepath.Join(home, "Pictures")
+		}
+	}
+	return filepath.Join(filepath.Dir(configPath), "downloads")
+}
+
+// ImageFileName extracts a safe file name from an image URL. URL paths use
+// forward slashes and may contain query strings, which are not valid in
+// Windows file names.
+func ImageFileName(rawURL string) string {
+	rawPath := rawURL
+	if u, err := url.Parse(rawURL); err == nil {
+		rawPath = u.Path
+	}
+	if strings.HasSuffix(rawPath, "/") {
+		return "wallpaper"
+	}
+	base := path.Base(rawPath)
+	if decoded, err := url.PathUnescape(base); err == nil {
+		base = decoded
+	}
+	base = strings.TrimSpace(base)
+	base = strings.Map(func(r rune) rune {
+		if r < 32 || strings.ContainsRune(`\:*?"<>|`, r) {
+			return '_'
+		}
+		return r
+	}, base)
+	if base == "" || base == "." || base == "/" {
+		return "wallpaper"
+	}
+	return base
 }
 
 func LoadConfig() (*Config, error) {
@@ -49,7 +115,7 @@ func LoadConfig() (*Config, error) {
 			Default:  json.RawMessage(`["konachan", "safebooru"]`),
 			Tags:     []string{"konata_izumi"},
 			Limit:    100,
-			SavePath: filepath.Join(filepath.Dir(configPath), "downloads"),
+			SavePath: defaultSavePath(configPath),
 		}
 
 		err := os.MkdirAll(filepath.Dir(configPath), 0755)
@@ -87,6 +153,11 @@ func LoadConfig() (*Config, error) {
 		cfg.Provider = json.RawMessage(`"konachan"`)
 	}
 
+	cfg.SavePath = ExpandPath(cfg.SavePath)
+	if cfg.SavePath == "" {
+		cfg.SavePath = defaultSavePath(configPath)
+	}
+
 	return &cfg, nil
 }
 
@@ -107,12 +178,15 @@ func DownloadFile(url string, savePath string) (string, error) {
 		if err := os.MkdirAll(savePath, 0755); err != nil {
 			return "", fmt.Errorf("cannot create directory: %w", err)
 		}
-		fileName := filepath.Base(url)
+		fileName := ImageFileName(url)
 		finalFilePath = filepath.Join(savePath, fileName)
 	}
 
 	client := http.Client{Timeout: 30 * time.Second}
-	req, _ := http.NewRequest("GET", url, nil)
+	req, err := http.NewRequest("GET", url, nil)
+	if err != nil {
+		return "", fmt.Errorf("invalid request: %w", err)
+	}
 	req.Header.Set("User-Agent", "konawalls")
 	resp, err := client.Do(req)
 	if err != nil {

@@ -406,9 +406,16 @@ func ResolveActiveProvider(cfg *Config, providerFlag string, cliOverrides map[st
 			} else {
 				return nil, nil, 0, fmt.Errorf("provider %q not found in providers map", providerFlag)
 			}
-		} else if cfg.Default != nil && len(cfg.Default) > 0 {
-			names = resolveDefaultNames(cfg.Default, cfg.Providers)
 		} else {
+			defaultRaw := cfg.Default
+			if len(defaultRaw) == 0 {
+				defaultRaw = cfg.Provider
+			}
+			if len(defaultRaw) > 0 {
+				names = resolveDefaultNames(defaultRaw, cfg.Providers)
+			}
+		}
+		if len(names) == 0 {
 			for name := range cfg.Providers {
 				names = append(names, name)
 			}

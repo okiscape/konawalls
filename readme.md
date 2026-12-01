@@ -40,6 +40,20 @@
 To build & install use: `make build-install` (go build & symlinking)\
 To bare build or bare install use: `make build` and `make install`
 
+### Windows
+
+Go 1.26+ is required. With PowerShell in the repo root:
+
+```
+.\build.ps1            # builds konawalls.exe
+.\build.ps1 -Install   # also copies it to %USERPROFILE%\.local\bin\konawalls.exe
+.\konawalls.exe version
+```
+
+On Windows the config lives at `%APPDATA%\konawalls\config.json` (Linux keeps `~/.config/konawalls/config.json`). `~/` in `savePath` resolves to the user home. The default save path is `Pictures`. `executeAfter` runs through `cmd.exe /C` (on Linux through `bash -c`), with `KONAWALL_PATH` available in the environment. Add `%USERPROFILE%\.local\bin` to `PATH` if you want to call `konawalls` from anywhere.
+
+Run the test suite with `go test ./...` (or `go vet ./...` for static checks).
+
 ### Advanced usage
 Konawalls also supports **config override arguments** via `--`/`-`\
 You can override your config options.\
