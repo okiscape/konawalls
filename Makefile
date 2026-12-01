@@ -30,3 +30,9 @@ version:
 	@echo "Version:    $(VERSION)"
 	@echo "Build time: $(BUILD_TIME)"
 	@echo "Commit:     $(GIT_COMMIT)"
+
+test:
+	@go test ./...
+
+check: test
+	@go vet ./...

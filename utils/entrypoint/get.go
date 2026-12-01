@@ -8,7 +8,6 @@ import (
 	"okiscape/konawalls/utils"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 )
 
@@ -57,9 +56,9 @@ func Get(argv []string) int {
 		limit = *limitFlag
 	}
 
-	savePathVal := cfg.SavePath
+	savePathVal := utils.ExpandPath(cfg.SavePath)
 	if *savePath != "" {
-		savePathVal = *savePath
+		savePathVal = utils.ExpandPath(*savePath)
 	}
 
 	executeAfterVal := cfg.ExecuteAfter
@@ -96,7 +95,7 @@ func Get(argv []string) int {
 	fmt.Printf("> Tags: %s\n", selected.Tags)
 	fmt.Printf("Downloading post image: %s\n", selected.ImageURL)
 
-	fileName := filepath.Base(selected.ImageURL)
+	fileName := utils.ImageFileName(selected.ImageURL)
 	wallpaperPath, derr := utils.DownloadFile(selected.ImageURL, savePathVal)
 	if derr != nil {
 		fmt.Printf("! Cannot download file %s: %v\n", fileName, derr)
@@ -106,11 +105,7 @@ func Get(argv []string) int {
 	fmt.Printf("\nWallpaper saved to %s\n", wallpaperPath)
 	if executeAfterVal != nil && *executeAfterVal != "" {
 		fmt.Println("# starting post-download script... (execute-after)")
-		cmd := exec.Command("bash", "-c", *executeAfterVal)
-		cmd.Stdout = os.Stdout
-		cmd.Stderr = os.Stderr
-		cmd.Env = append(os.Environ(), "KONAWALL_PATH="+wallpaperPath)
-		if err := cmd.Run(); err != nil {
+		if err := utils.RunAfter(*executeAfterVal, os.Stdout, os.Stderr, []string{"KONAWALL_PATH=" + wallpaperPath}); err != nil {
 			var exitErr *exec.ExitError
 			if errors.As(err, &exitErr) {
 				code := exitErr.ExitCode()
