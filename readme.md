@@ -45,6 +45,8 @@ Konawalls also supports **config override arguments** via `--`/`-`\
 You can override your config options.\
 > `konawalls get --provider safebooru --tags konata_izumi`\
 > `konawalls get --limit 150`\
+> `konawalls get --url https://konachan.com/post/show/123`\
+> `konawalls get https://example.com/wallpaper.jpg`\
 > `konawalls get -h` to see all the args
 
 ### Nix support

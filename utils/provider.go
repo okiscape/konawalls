@@ -237,53 +237,166 @@ func FetchPosts(pc *ProviderConfig, tags []string, limit int) ([]Post, error) {
 		return nil, fmt.Errorf("read error: %w", err)
 	}
 
-	var rawPosts []any
+	return postsFromBody(body, pc)
+}
 
-	if pc.Nesting != "" {
-		var obj map[string]any
-		if err := json.Unmarshal(body, &obj); err != nil {
-			return nil, fmt.Errorf("json error: %w", err)
-		}
-		nested, ok := obj[pc.Nesting].([]any)
-		if !ok {
-			return nil, fmt.Errorf("field %q is not an array", pc.Nesting)
-		}
-		rawPosts = nested
-	} else {
-		if err := json.Unmarshal(body, &rawPosts); err != nil {
-			return nil, fmt.Errorf("json error: %w", err)
+func mapToPost(p map[string]any, pc *ProviderConfig) (Post, bool) {
+	id := getIntField(p, pc.IDField)
+	tags := getStringField(p, pc.TagsField)
+	imageURL := getStringField(p, pc.ImageField)
+	if imageURL == "" {
+		for _, field := range []string{"jpeg_url", "file_url", "large_file_url", "sample_url"} {
+			if field == pc.ImageField {
+				continue
+			}
+			imageURL = getStringField(p, field)
+			if imageURL != "" {
+				break
+			}
 		}
 	}
+	if imageURL == "" {
+		return Post{}, false
+	}
 
+	postURL := ""
+	if pc.PostURLTemplate != "" {
+		postURL = pc.BaseURL + strings.ReplaceAll(pc.PostURLTemplate, "{id}", strconv.Itoa(id))
+	}
+
+	return Post{
+		ID:       id,
+		Tags:     tags,
+		ImageURL: imageURL,
+		PostURL:  postURL,
+	}, true
+}
+
+func mapsToPosts(rawPosts []any, pc *ProviderConfig) []Post {
 	posts := make([]Post, 0, len(rawPosts))
 	for _, rp := range rawPosts {
 		p, ok := rp.(map[string]any)
 		if !ok {
 			continue
 		}
-
-		id := getIntField(p, pc.IDField)
-		tags := getStringField(p, pc.TagsField)
-		imageURL := getStringField(p, pc.ImageField)
-
-		if imageURL == "" {
+		post, ok := mapToPost(p, pc)
+		if !ok {
 			continue
 		}
+		posts = append(posts, post)
+	}
+	return posts
+}
 
-		postURL := ""
-		if pc.PostURLTemplate != "" {
-			postURL = pc.BaseURL + strings.ReplaceAll(pc.PostURLTemplate, "{id}", strconv.Itoa(id))
+func nestedToPosts(nested any, pc *ProviderConfig) ([]Post, error) {
+	switch v := nested.(type) {
+	case []any:
+		return mapsToPosts(v, pc), nil
+	case map[string]any:
+		post, ok := mapToPost(v, pc)
+		if !ok {
+			return nil, fmt.Errorf("nested post has no image URL")
 		}
+		return []Post{post}, nil
+	default:
+		return nil, fmt.Errorf("nested field is not a post or list of posts")
+	}
+}
 
-		posts = append(posts, Post{
-			ID:       id,
-			Tags:     tags,
-			ImageURL: imageURL,
-			PostURL:  postURL,
-		})
+func postsFromBody(body []byte, pc *ProviderConfig) ([]Post, error) {
+	var rawPosts []any
+	if err := json.Unmarshal(body, &rawPosts); err == nil {
+		return mapsToPosts(rawPosts, pc), nil
 	}
 
-	return posts, nil
+	var obj map[string]any
+	if err := json.Unmarshal(body, &obj); err != nil {
+		return nil, fmt.Errorf("json error: %w", err)
+	}
+
+	if pc.Nesting != "" {
+		nested, ok := obj[pc.Nesting]
+		if !ok {
+			return nil, fmt.Errorf("field %q is missing", pc.Nesting)
+		}
+		return nestedToPosts(nested, pc)
+	}
+
+	if nested, ok := obj["post"]; ok {
+		return nestedToPosts(nested, pc)
+	}
+
+	if post, ok := mapToPost(obj, pc); ok {
+		return []Post{post}, nil
+	}
+
+	return nil, fmt.Errorf("could not parse posts from response")
+}
+
+func FetchPostByID(pc *ProviderConfig, id int) (*Post, error) {
+	client := &http.Client{Timeout: 10 * time.Second}
+
+	apiURL := buildPostByIDURL(pc, id)
+	req, _ := http.NewRequest("GET", apiURL, nil)
+	req.Header.Set("User-Agent", "konawalls/1.0")
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("fetch error: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("server returned %s", resp.Status)
+	}
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("read error: %w", err)
+	}
+
+	posts, err := postsFromBody(body, pc)
+	if err != nil {
+		return nil, err
+	}
+	if len(posts) == 0 {
+		return nil, fmt.Errorf("post %d not found or has no image", id)
+	}
+
+	selected := posts[0]
+	if selected.ID == 0 {
+		selected.ID = id
+	}
+	if selected.PostURL == "" && pc.PostURLTemplate != "" {
+		selected.PostURL = pc.BaseURL + strings.ReplaceAll(pc.PostURLTemplate, "{id}", strconv.Itoa(id))
+	}
+	return &selected, nil
+}
+
+func buildPostByIDURL(pc *ProviderConfig, id int) string {
+	base, _ := url.Parse(pc.BaseURL)
+	ref, _ := url.Parse(pc.APIPath)
+	full := base.ResolveReference(ref)
+
+	q := full.Query()
+	idStr := strconv.Itoa(id)
+
+	isDapi := q.Get("page") == "dapi" || strings.Contains(pc.APIPath, "page=dapi")
+	if isDapi {
+		q.Set("id", idStr)
+	} else {
+		q.Set("tags", "id:"+idStr)
+		q.Set("limit", "1")
+	}
+
+	if pc.APIKey != "" {
+		q.Set("api_key", pc.APIKey)
+		if pc.APIUser != "" {
+			q.Set("login", pc.APIUser)
+		}
+	}
+
+	full.RawQuery = q.Encode()
+	return full.String()
 }
 
 func resolveDefaultNames(raw json.RawMessage, providers map[string]ProviderConfig) []string {

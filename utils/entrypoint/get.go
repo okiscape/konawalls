@@ -22,7 +22,8 @@ func Get(argv []string) int {
 	limitFlag := getFlags.Int("limit", 0, "Limit override")
 	savePath := getFlags.String("save-path", "", "Save path override")
 	executeAfter := getFlags.String("execute-after", "", "Post-download command override")
-	getFlags.Parse(argv)
+	urlFlag := getFlags.String("url", "", "Post URL or direct image URL")
+	getFlags.Parse(reorderFlagsFirst(argv))
 
 	cfg, err := utils.LoadConfig()
 	if err != nil {
@@ -39,22 +40,6 @@ func Get(argv []string) int {
 	}
 	if *apiUser != "" {
 		cliOverrides["apiUser"] = *apiUser
-	}
-
-	pc, tags, limit, err := utils.ResolveActiveProvider(cfg, *providerFlag, cliOverrides)
-	if err != nil {
-		fmt.Printf("Provider error: %v\n", err)
-		return 1
-	}
-
-	if *tagsFlag != "" {
-		tags = strings.Split(*tagsFlag, ",")
-		for i := range tags {
-			tags[i] = strings.TrimSpace(tags[i])
-		}
-	}
-	if *limitFlag > 0 {
-		limit = *limitFlag
 	}
 
 	savePathVal := cfg.SavePath
@@ -74,6 +59,37 @@ func Get(argv []string) int {
 		}
 	}
 
+	sourceURL := *urlFlag
+	if sourceURL == "" && getFlags.NArg() > 0 {
+		sourceURL = getFlags.Arg(0)
+	}
+
+	if sourceURL != "" {
+		fmt.Printf("Resolving URL: %s\n", sourceURL)
+		selected, err := utils.ResolveWallpaperFromURL(sourceURL, cfg, *providerFlag, cliOverrides)
+		if err != nil {
+			fmt.Printf("URL error: %v\n", err)
+			return 1
+		}
+		return applyWallpaper(selected, savePathVal, executeAfterVal)
+	}
+
+	pc, tags, limit, err := utils.ResolveActiveProvider(cfg, *providerFlag, cliOverrides)
+	if err != nil {
+		fmt.Printf("Provider error: %v\n", err)
+		return 1
+	}
+
+	if *tagsFlag != "" {
+		tags = strings.Split(*tagsFlag, ",")
+		for i := range tags {
+			tags[i] = strings.TrimSpace(tags[i])
+		}
+	}
+	if *limitFlag > 0 {
+		limit = *limitFlag
+	}
+
 	fmt.Printf("Looking for posts with \"%s\" tags on %s...\n",
 		strings.Join(tags, " "), pc.Name,
 	)
@@ -91,9 +107,16 @@ func Get(argv []string) int {
 
 	randIndex := rand.N(len(posts))
 	selected := posts[randIndex]
+	return applyWallpaper(&selected, savePathVal, executeAfterVal)
+}
 
-	fmt.Printf("Post selected: %s\n", selected.PostURL)
-	fmt.Printf("> Tags: %s\n", selected.Tags)
+func applyWallpaper(selected *utils.Post, savePathVal string, executeAfterVal *string) int {
+	if selected.PostURL != "" {
+		fmt.Printf("Post selected: %s\n", selected.PostURL)
+	}
+	if selected.Tags != "" {
+		fmt.Printf("> Tags: %s\n", selected.Tags)
+	}
 	fmt.Printf("Downloading post image: %s\n", selected.ImageURL)
 
 	fileName := filepath.Base(selected.ImageURL)
@@ -124,4 +147,25 @@ func Get(argv []string) int {
 
 	fmt.Println("All done!")
 	return 0
+}
+
+func reorderFlagsFirst(argv []string) []string {
+	var flags, rest []string
+	for i := 0; i < len(argv); i++ {
+		a := argv[i]
+		if a == "--" {
+			rest = append(rest, argv[i+1:]...)
+			break
+		}
+		if strings.HasPrefix(a, "-") {
+			flags = append(flags, a)
+			if !strings.Contains(a, "=") && i+1 < len(argv) && !strings.HasPrefix(argv[i+1], "-") {
+				i++
+				flags = append(flags, argv[i])
+			}
+			continue
+		}
+		rest = append(rest, a)
+	}
+	return append(flags, rest...)
 }

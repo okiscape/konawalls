@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -107,7 +109,7 @@ func DownloadFile(url string, savePath string) (string, error) {
 		if err := os.MkdirAll(savePath, 0755); err != nil {
 			return "", fmt.Errorf("cannot create directory: %w", err)
 		}
-		fileName := filepath.Base(url)
+		fileName := filenameFromURL(url)
 		finalFilePath = filepath.Join(savePath, fileName)
 	}
 
@@ -124,6 +126,12 @@ func DownloadFile(url string, savePath string) (string, error) {
 		return "", fmt.Errorf("server isn't ok: %s", resp.Status)
 	}
 
+	if filepath.Ext(finalFilePath) == "" {
+		if ext := extFromContentType(resp.Header.Get("Content-Type")); ext != "" {
+			finalFilePath += ext
+		}
+	}
+
 	out, err := os.Create(finalFilePath)
 	if err != nil {
 		return "", fmt.Errorf("cannot create file: %w", err)
@@ -136,4 +144,37 @@ func DownloadFile(url string, savePath string) (string, error) {
 	}
 
 	return finalFilePath, nil
+}
+
+func filenameFromURL(raw string) string {
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Path == "" {
+		return "wallpaper"
+	}
+	name := filepath.Base(parsed.Path)
+	name = strings.TrimSpace(name)
+	if name == "" || name == "." || name == "/" {
+		return "wallpaper"
+	}
+	return name
+}
+
+func extFromContentType(ct string) string {
+	ct = strings.ToLower(strings.TrimSpace(strings.Split(ct, ";")[0]))
+	switch ct {
+	case "image/jpeg":
+		return ".jpg"
+	case "image/png":
+		return ".png"
+	case "image/webp":
+		return ".webp"
+	case "image/gif":
+		return ".gif"
+	case "image/bmp":
+		return ".bmp"
+	case "image/avif":
+		return ".avif"
+	default:
+		return ""
+	}
 }
